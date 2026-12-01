@@ -47,6 +47,7 @@ class Simulator:
         self._waiting_for_link_retx: bool = False
 
         self._node_map: Dict[int, NodeConfig] = {n.node_id: n for n in config.nodes}
+        self._initialized: bool = False
         self.stats = SimStats()
 
     def _schedule(
@@ -84,12 +85,40 @@ class Simulator:
             self._schedule(outage["start"], EventType.LINK_DOWN)
             self._schedule(outage["end"], EventType.LINK_UP)
 
+    def initialize(self) -> None:
+        if not self._initialized:
+            self._setup()
+            self._initialized = True
+
+    def step(self) -> Optional[Event]:
+        self.initialize()
+        if not self._event_heap:
+            return None
+        event = heapq.heappop(self._event_heap)
+        self.now = event.time
+        self._dispatch(event)
+        return event
+
+    def run_until(self, target_time: float) -> None:
+        self.initialize()
+        limit = min(target_time, self.config.duration)
+        while self._event_heap and self._event_heap[0].time <= limit:
+            self.step()
+        if self.now < limit:
+            self.now = limit
+
+    def set_link_up(self, up: bool) -> None:
+        if up == self.link_up:
+            return
+        if up:
+            self._on_link_up({})
+        else:
+            self._on_link_down({})
+
     def run(self) -> SimStats:
-        self._setup()
+        self.initialize()
         while self._event_heap:
-            event = heapq.heappop(self._event_heap)
-            self.now = event.time
-            self._dispatch(event)
+            self.step()
         return self.stats
 
     def _dispatch(self, event: Event) -> None:
