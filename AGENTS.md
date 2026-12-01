@@ -12,6 +12,7 @@ Discrete-event simulator (`Python 3` + `heapq`) for studying **Age of Informatio
   - `ServerPolicy` (`on_receive`, `latest_sampling_times`) — server acceptance & state tracking.
 - `src/policies.py`: Concrete policy implementations (`FIFOPolicy`, `SequenceGatedServerPolicy`).
 - `src/simulator.py`: `heapq`-based discrete-event `Simulator` supporting `run()`, `step()`, `run_until()`, and online state control (`set_link_up`).
+- `src/reporting.py`: Exact continuous-time AoI metrics (mean & P95), per-node/overall `SimulationReport` aggregation, and `pandas` CSV/JSON/text export.
 - `src/cli.py`: CLI & interactive stepping shell (`QUEUE_POLICIES` and `SERVER_POLICIES` registries).
 
 ## Common Commands

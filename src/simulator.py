@@ -16,6 +16,7 @@ class SimStats:
     total_duplicates_at_server: int = 0
     total_dropped_queue: int = 0
     total_expired_retx: int = 0
+    total_traffic_sent: float = 0.0
     total_energy: float = 0.0
     trace: List[Dict[str, Any]] = field(default_factory=list)
     aoi_updates: List[Dict[str, Any]] = field(default_factory=list)
@@ -200,6 +201,7 @@ class Simulator:
         self.stats.total_transmissions += 1
         if msg.tx_attempts > 1:
             self.stats.total_retransmissions += 1
+        self.stats.total_traffic_sent += msg.size
         self.stats.total_energy += self.config.energy_per_tx
 
         self._token_counter += 1

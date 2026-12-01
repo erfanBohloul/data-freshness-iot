@@ -116,7 +116,7 @@ class TestEndToEndScenarios(unittest.TestCase):
                     ]
                 )
             output = buf.getvalue()
-            self.assertIn("=== Simulation Summary ===", output)
+            self.assertIn("=== Simulation Report ===", output)
             self.assertIn("=== Event Trace ===", output)
             self.assertIn("LINK_DOWN", output)
             self.assertIn("LINK_UP", output)

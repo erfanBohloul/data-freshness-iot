@@ -12,6 +12,7 @@ if __package__ in (None, ""):
 from .interfaces import QueuePolicy, ServerPolicy
 from .models import NodeConfig, SimConfig
 from .policies import FIFOPolicy, SequenceGatedServerPolicy
+from .reporting import format_report, generate_report, save_report
 from .simulator import Simulator
 
 QUEUE_POLICIES: Dict[str, Callable[[], QueuePolicy]] = {
@@ -184,6 +185,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--ack-error-rate", type=float, default=0.0, help="ACK packet error rate")
     parser.add_argument("--seed", type=int, default=42, help="Random seed")
     parser.add_argument("--trace", action="store_true", help="Print full event trace after run")
+    parser.add_argument("--out-dir", type=str, help="Save report.json, report.txt, and trace.csv to directory")
     parser.add_argument("-i", "--interactive", action="store_true", help="Run in interactive step-by-step mode")
     return parser
 
@@ -216,7 +218,14 @@ def main(argv: Optional[List[str]] = None) -> None:
         return
 
     sim.run()
-    print_summary(sim)
+    report = generate_report(sim, args.queue_policy, args.server_policy)
+    print()
+    print(format_report(report))
+    if args.out_dir:
+        paths = save_report(report, sim.stats.trace, args.out_dir)
+        print(f"\nSaved report & trace to: {Path(args.out_dir).resolve()}")
+        for k, p in paths.items():
+            print(f"  - {k}: {p}")
     if args.trace:
         print("\n=== Event Trace ===")
         for entry in sim.stats.trace:
