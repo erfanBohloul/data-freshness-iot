@@ -4,6 +4,18 @@ from .interfaces import EnqueueResult, QueuePolicy, ServerPolicy, ServerReceiveR
 from .models import Message
 
 
+def _drop_tail_enqueue(
+    msg: Message,
+    queue: List[Message],
+    max_queue_size: Optional[int],
+) -> EnqueueResult:
+    """Admit msg into queue using drop-tail capacity enforcement."""
+    if max_queue_size is not None and len(queue) >= max_queue_size:
+        return EnqueueResult(accepted=False, dropped_messages=[msg])
+    queue.append(msg)
+    return EnqueueResult(accepted=True)
+
+
 class FIFOPolicy(QueuePolicy):
     """Baseline FIFO queue policy (send all samples, drop-tail when full)."""
 
@@ -14,10 +26,7 @@ class FIFOPolicy(QueuePolicy):
         max_queue_size: Optional[int],
         now: float,
     ) -> EnqueueResult:
-        if max_queue_size is not None and len(queue) >= max_queue_size:
-            return EnqueueResult(accepted=False, dropped_messages=[msg])
-        queue.append(msg)
-        return EnqueueResult(accepted=True)
+        return _drop_tail_enqueue(msg, queue, max_queue_size)
 
     def select_next(
         self,
@@ -29,6 +38,69 @@ class FIFOPolicy(QueuePolicy):
         if not queue:
             return None
         return queue.pop(0)
+
+
+class ReplaceOlderPolicy(QueuePolicy):
+    """Queue policy that replaces older queued samples from the same node."""
+
+    def enqueue(
+        self,
+        msg: Message,
+        queue: List[Message],
+        max_queue_size: Optional[int],
+        now: float,
+    ) -> EnqueueResult:
+        same_node = [m for m in queue if m.node_id == msg.node_id]
+        if same_node:
+            if any(m.seq_num >= msg.seq_num for m in same_node):
+                return EnqueueResult(accepted=False, dropped_messages=[msg])
+            replaced = [m for m in same_node if m.seq_num < msg.seq_num]
+            queue[:] = [m for m in queue if m.node_id != msg.node_id]
+            queue.append(msg)
+            return EnqueueResult(accepted=True, dropped_messages=replaced)
+        return _drop_tail_enqueue(msg, queue, max_queue_size)
+
+    def select_next(
+        self,
+        queue: List[Message],
+        server_state: Dict[int, float],
+        now: float,
+        link_capacity: float,
+    ) -> Optional[Message]:
+        if not queue:
+            return None
+        return queue.pop(0)
+
+
+class MaxAgeReductionPolicy(QueuePolicy):
+    """Greedy AoI-optimal selection maximizing predicted age reduction at the server."""
+
+    def enqueue(
+        self,
+        msg: Message,
+        queue: List[Message],
+        max_queue_size: Optional[int],
+        now: float,
+    ) -> EnqueueResult:
+        return _drop_tail_enqueue(msg, queue, max_queue_size)
+
+    def select_next(
+        self,
+        queue: List[Message],
+        server_state: Dict[int, float],
+        now: float,
+        link_capacity: float,
+    ) -> Optional[Message]:
+        if not queue:
+            return None
+        best_idx = max(
+            range(len(queue)),
+            key=lambda idx: (
+                queue[idx].sampling_time - server_state.get(queue[idx].node_id, 0.0),
+                -idx,
+            ),
+        )
+        return queue.pop(best_idx)
 
 
 class SequenceGatedServerPolicy(ServerPolicy):

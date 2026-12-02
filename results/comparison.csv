@@ -1,0 +1,16 @@
+queue_policy,server_policy,duration,clock,seed,total_generated,total_accepted,timely_share,total_transmissions,total_retransmissions,total_acks,total_duplicates_at_server,total_dropped_queue,total_expired_retx,total_traffic_sent,total_energy,mean_age_overall,p95_age_overall,scenario
+fifo,sequence-gated,5.0,5.0,42,3,3,1.0,3,0,3,0,0,0,3.0,3.0,1.3,2.375,01_single_node_error_free
+replace-older,sequence-gated,5.0,5.0,42,3,3,1.0,3,0,3,0,0,0,3.0,3.0,1.3,2.375,01_single_node_error_free
+max-age-reduction,sequence-gated,5.0,5.0,42,3,3,1.0,3,0,3,0,0,0,3.0,3.0,1.3,2.375,01_single_node_error_free
+fifo,sequence-gated,30.0,30.0,42,66,30,0.03333333333333333,31,0,30,0,28,0,31.0,31.0,7.892639619485256,12.13722222222222,02_saturated_link
+replace-older,sequence-gated,30.0,30.0,42,66,30,0.2,31,0,30,0,34,0,31.0,31.0,7.0774291069593085,12.621018518518518,02_saturated_link
+max-age-reduction,sequence-gated,30.0,30.0,42,66,30,0.7,31,0,30,0,28,0,31.0,31.0,3.0763105387266463,5.344444444444444,02_saturated_link
+fifo,sequence-gated,25.0,25.0,42,39,34,0.23529411764705882,36,1,34,0,0,0,36.0,36.0,5.167056481051304,8.679722222222221,03_link_outage
+replace-older,sequence-gated,25.0,25.0,42,39,30,0.9333333333333333,32,1,30,0,8,0,32.0,32.0,3.083883896373974,8.423333333333332,03_link_outage
+max-age-reduction,sequence-gated,25.0,25.0,42,39,28,0.9642857142857143,36,1,34,6,0,0,36.0,36.0,3.013616070440919,8.339999999999998,03_link_outage
+fifo,sequence-gated,30.0,30.0,42,48,15,0.13333333333333333,29,13,13,4,20,2,29.0,43.5,11.790682276277515,20.54833333333333,04_lossy_link
+replace-older,sequence-gated,30.0,30.0,42,48,15,0.4666666666666667,29,13,13,4,29,2,29.0,43.5,5.664822946013423,11.32333333333333,04_lossy_link
+max-age-reduction,sequence-gated,30.0,30.0,42,48,13,0.6923076923076923,29,13,13,6,20,2,29.0,43.5,5.3107710323186526,10.099166666666664,04_lossy_link
+fifo,sequence-gated,35.0,35.0,42,83,19,0.05263157894736842,30,10,19,5,53,0,30.0,36.0,14.903484899817924,26.167083333333345,05_mixed_stress
+replace-older,sequence-gated,35.0,35.0,42,83,19,0.42105263157894735,30,10,19,5,61,0,30.0,36.0,8.900285128155645,19.606666666666673,05_mixed_stress
+max-age-reduction,sequence-gated,35.0,35.0,42,83,19,0.5789473684210527,30,10,19,5,53,0,30.0,36.0,7.292908883743234,16.303333333333335,05_mixed_stress

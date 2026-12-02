@@ -1,0 +1,41 @@
+{
+  "duration": 25.0,
+  "link_capacity": 2.0,
+  "queue_size": 15,
+  "error_rate": 0.0,
+  "ack_error_rate": 0.0,
+  "ack_delay": 0.0,
+  "retx_timeout": 1.5,
+  "max_retransmissions": 3,
+  "energy_per_tx": 1.0,
+  "seed": 42,
+  "link_outages": [
+    {
+      "start": 5.0,
+      "end": 12.0
+    }
+  ],
+  "nodes": [
+    {
+      "node_id": 1,
+      "period": 1.5,
+      "start_time": 0.0,
+      "local_delay": 0.0,
+      "message_size": 1.0
+    },
+    {
+      "node_id": 2,
+      "period": 2.0,
+      "start_time": 0.3,
+      "local_delay": 0.0,
+      "message_size": 1.0
+    },
+    {
+      "node_id": 3,
+      "period": 3.0,
+      "start_time": 0.6,
+      "local_delay": 0.0,
+      "message_size": 1.0
+    }
+  ]
+}

@@ -11,12 +11,19 @@ if __package__ in (None, ""):
 
 from .interfaces import QueuePolicy, ServerPolicy
 from .models import NodeConfig, SimConfig
-from .policies import FIFOPolicy, SequenceGatedServerPolicy
+from .policies import (
+    FIFOPolicy,
+    MaxAgeReductionPolicy,
+    ReplaceOlderPolicy,
+    SequenceGatedServerPolicy,
+)
 from .reporting import format_report, generate_report, save_report
 from .simulator import Simulator
 
 QUEUE_POLICIES: Dict[str, Callable[[], QueuePolicy]] = {
     "fifo": FIFOPolicy,
+    "replace-older": ReplaceOlderPolicy,
+    "max-age-reduction": MaxAgeReductionPolicy,
 }
 
 SERVER_POLICIES: Dict[str, Callable[[], ServerPolicy]] = {
@@ -186,8 +193,44 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--seed", type=int, default=42, help="Random seed")
     parser.add_argument("--trace", action="store_true", help="Print full event trace after run")
     parser.add_argument("--out-dir", type=str, help="Save report.json, report.txt, and trace.csv to directory")
+    parser.add_argument(
+        "--compare",
+        action="store_true",
+        help="Run and compare all registered queue policies on the same scenario",
+    )
     parser.add_argument("-i", "--interactive", action="store_true", help="Run in interactive step-by-step mode")
     return parser
+
+
+def _run_compare(
+    config: SimConfig,
+    server_policy_name: str,
+    out_dir: Optional[str],
+) -> None:
+    """Run all registered queue policies on the same SimConfig and print a comparison table."""
+    reports = []
+    for q_name, q_factory in QUEUE_POLICIES.items():
+        sim = Simulator(config, q_factory(), SERVER_POLICIES[server_policy_name]())
+        sim.run()
+        report = generate_report(sim, q_name, server_policy_name)
+        reports.append(report)
+        if out_dir:
+            save_report(report, sim.stats.trace, str(Path(out_dir) / q_name))
+
+    print("\n=== Policy Comparison ===")
+    header = (
+        f"{'Policy':<18} | {'MeanAoI':>8} | {'P95AoI':>8} | {'Timely%':>7} | "
+        f"{'Tx':>4} | {'Retx':>4} | {'DropQ':>5} | {'Exp':>3} | {'Traffic':>8} | {'Energy':>8}"
+    )
+    print(header)
+    print("-" * len(header))
+    for r in reports:
+        print(
+            f"{r.queue_policy:<18} | {r.mean_age_overall:>8.4f} | {r.p95_age_overall:>8.4f} | "
+            f"{r.timely_share * 100:>6.1f}% | {r.total_transmissions:>4} | "
+            f"{r.total_retransmissions:>4} | {r.total_dropped_queue:>5} | "
+            f"{r.total_expired_retx:>3} | {r.total_traffic_sent:>8.2f} | {r.total_energy:>8.2f}"
+        )
 
 
 def main(argv: Optional[List[str]] = None) -> None:
@@ -209,13 +252,20 @@ def main(argv: Optional[List[str]] = None) -> None:
             seed=args.seed,
         )
 
+    if args.interactive:
+        queue_policy = QUEUE_POLICIES[args.queue_policy]()
+        server_policy = SERVER_POLICIES[args.server_policy]()
+        sim = Simulator(config, queue_policy, server_policy)
+        InteractiveShell(sim).cmdloop()
+        return
+
+    if args.compare:
+        _run_compare(config, args.server_policy, args.out_dir)
+        return
+
     queue_policy = QUEUE_POLICIES[args.queue_policy]()
     server_policy = SERVER_POLICIES[args.server_policy]()
     sim = Simulator(config, queue_policy, server_policy)
-
-    if args.interactive:
-        InteractiveShell(sim).cmdloop()
-        return
 
     sim.run()
     report = generate_report(sim, args.queue_policy, args.server_policy)

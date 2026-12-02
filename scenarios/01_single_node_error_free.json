@@ -1,0 +1,22 @@
+{
+  "duration": 5.0,
+  "link_capacity": 2.0,
+  "queue_size": 10,
+  "error_rate": 0.0,
+  "ack_error_rate": 0.0,
+  "ack_delay": 0.0,
+  "retx_timeout": 1.0,
+  "max_retransmissions": 3,
+  "energy_per_tx": 1.0,
+  "seed": 42,
+  "link_outages": [],
+  "nodes": [
+    {
+      "node_id": 1,
+      "period": 2.0,
+      "start_time": 0.0,
+      "local_delay": 0.0,
+      "message_size": 1.0
+    }
+  ]
+}
