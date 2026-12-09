@@ -148,7 +148,7 @@ class Simulator:
         self._log("SAMPLE", node_id=node.node_id, seq_num=seq_num)
 
         self._schedule(
-            self.now + node.local_delay,
+            self.now + self.config.local_delay,
             EventType.QUEUE_ARRIVAL,
             {"msg": msg},
         )

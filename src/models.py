@@ -41,7 +41,6 @@ class NodeConfig:
     node_id: int
     period: float
     start_time: float = 0.0
-    local_delay: float = 0.0
     message_size: float = 1.0
 
 
@@ -49,6 +48,7 @@ class NodeConfig:
 class SimConfig:
     duration: float
     nodes: List[NodeConfig]
+    local_delay: float = 0.0
     link_capacity: float = 1.0
     queue_size: Optional[int] = None
     error_rate: float = 0.0

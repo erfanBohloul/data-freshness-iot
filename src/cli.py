@@ -40,7 +40,6 @@ def load_config_from_json(path: str) -> SimConfig:
             node_id=n["node_id"],
             period=n["period"],
             start_time=n.get("start_time", 0.0),
-            local_delay=n.get("local_delay", 0.0),
             message_size=n.get("message_size", 1.0),
         )
         for n in data["nodes"]
@@ -48,6 +47,7 @@ def load_config_from_json(path: str) -> SimConfig:
     return SimConfig(
         duration=data["duration"],
         nodes=nodes,
+        local_delay=data.get("local_delay", 0.0),
         link_capacity=data.get("link_capacity", 1.0),
         queue_size=data.get("queue_size"),
         error_rate=data.get("error_rate", 0.0),
