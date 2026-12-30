@@ -1,0 +1,19 @@
+=== Simulation Report ===
+Queue Policy:     fifo
+Server Policy:    max-age-threshold
+Clock / Duration: 25.000 / 25.000 (seed=42)
+Generated / Acc:  39 / 19
+Timely Share:     42.1%
+Mean AoI (avg):   6.9271
+P95 AoI (avg):    15.6317
+Transmissions:    36 (retx: 1)
+ACKs / Dups:      34 / 0
+Drops (Q / Exp):  0 / 0
+Traffic Sent:     36.00
+Total Energy:     36.00
+
+Per-Node Breakdown:
+  Node | Gen | Acc | Timely% | MeanAoI | P95AoI  | Tx (Retx) | Dup | DropQ | Exp
+     1 |  17 |   8 |   37.5% |  6.9200 | 15.7500 | 16 (   1) |   0 |     0 |   0
+     2 |  13 |   6 |   50.0% |  6.6901 | 15.4650 | 12 (   0) |   0 |     0 |   0
+     3 |   9 |   5 |   40.0% |  7.1713 | 15.6800 |  8 (   0) |   0 |     0 |   0

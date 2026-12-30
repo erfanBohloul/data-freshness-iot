@@ -1,0 +1,19 @@
+=== Simulation Report ===
+Queue Policy:     fifo
+Server Policy:    timestamp-gated
+Clock / Duration: 30.000 / 30.000 (seed=42)
+Generated / Acc:  54 / 41
+Timely Share:     36.6%
+Mean AoI (avg):   5.9791
+P95 AoI (avg):    10.7969
+Transmissions:    43 (retx: 1)
+ACKs / Dups:      41 / 0
+Drops (Q / Exp):  1 / 0
+Traffic Sent:     43.00
+Total Energy:     43.00
+
+Per-Node Breakdown:
+  Node | Gen | Acc | Timely% | MeanAoI | P95AoI  | Tx (Retx) | Dup | DropQ | Exp
+     1 |  31 |  24 |   29.2% |  5.4633 |  9.7500 | 26 (   1) |   0 |     0 |   0
+     2 |  15 |  11 |   45.5% |  5.9137 | 10.6281 | 11 (   0) |   0 |     1 |   0
+     3 |   8 |   6 |   50.0% |  6.5602 | 12.0125 |  6 (   0) |   0 |     0 |   0

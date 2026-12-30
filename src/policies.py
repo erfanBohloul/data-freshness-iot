@@ -131,3 +131,121 @@ class SequenceGatedServerPolicy(ServerPolicy):
 
     def latest_sampling_times(self) -> Dict[int, float]:
         return dict(self._last_sampling_time)
+
+
+class TimestampGatedServerPolicy(ServerPolicy):
+    """Accepts a message only if its sampling_time is strictly newer than the last accepted one."""
+
+    def __init__(self) -> None:
+        self._last_seq: Dict[int, int] = {}
+        self._last_sampling_time: Dict[int, float] = {}
+
+    def on_receive(self, msg: Message, now: float) -> ServerReceiveResult:
+        prev_seq = self._last_seq.get(msg.node_id, -1)
+        prev_sampling = self._last_sampling_time.get(msg.node_id)
+        if prev_sampling is None or msg.sampling_time > prev_sampling:
+            self._last_seq[msg.node_id] = msg.seq_num
+            self._last_sampling_time[msg.node_id] = msg.sampling_time
+            return ServerReceiveResult(
+                accepted=True,
+                is_duplicate=False,
+                last_seq=msg.seq_num,
+                last_sampling_time=msg.sampling_time,
+            )
+
+        return ServerReceiveResult(
+            accepted=False,
+            is_duplicate=True,
+            last_seq=prev_seq,
+            last_sampling_time=prev_sampling,
+        )
+
+    def latest_sampling_times(self) -> Dict[int, float]:
+        return dict(self._last_sampling_time)
+
+
+class MaxAgeThresholdServerPolicy(ServerPolicy):
+    """Accepts newer messages only when their arrival age does not exceed max_age."""
+
+    def __init__(self, max_age: float = 5.0) -> None:
+        self.max_age = max_age
+        self._last_seq: Dict[int, int] = {}
+        self._last_sampling_time: Dict[int, float] = {}
+
+    def on_receive(self, msg: Message, now: float) -> ServerReceiveResult:
+        prev_seq = self._last_seq.get(msg.node_id, -1)
+        prev_sampling = self._last_sampling_time.get(msg.node_id)
+        if prev_sampling is not None and (
+            msg.seq_num <= prev_seq or msg.sampling_time <= prev_sampling
+        ):
+            return ServerReceiveResult(
+                accepted=False,
+                is_duplicate=True,
+                last_seq=prev_seq,
+                last_sampling_time=prev_sampling,
+            )
+
+        if now - msg.sampling_time > self.max_age:
+            return ServerReceiveResult(
+                accepted=False,
+                is_duplicate=False,
+                last_seq=prev_seq,
+                last_sampling_time=prev_sampling,
+            )
+
+        self._last_seq[msg.node_id] = msg.seq_num
+        self._last_sampling_time[msg.node_id] = msg.sampling_time
+        return ServerReceiveResult(
+            accepted=True,
+            is_duplicate=False,
+            last_seq=msg.seq_num,
+            last_sampling_time=msg.sampling_time,
+        )
+
+    def latest_sampling_times(self) -> Dict[int, float]:
+        return dict(self._last_sampling_time)
+
+
+class MinUpdateIntervalServerPolicy(ServerPolicy):
+    """Rate-limits server acceptance per node while maintaining strict monotonicity."""
+
+    def __init__(self, min_interval: float = 1.0) -> None:
+        self.min_interval = min_interval
+        self._last_seq: Dict[int, int] = {}
+        self._last_sampling_time: Dict[int, float] = {}
+        self._last_accept_time: Dict[int, float] = {}
+
+    def on_receive(self, msg: Message, now: float) -> ServerReceiveResult:
+        prev_seq = self._last_seq.get(msg.node_id, -1)
+        prev_sampling = self._last_sampling_time.get(msg.node_id)
+        if prev_sampling is not None and (
+            msg.seq_num <= prev_seq or msg.sampling_time <= prev_sampling
+        ):
+            return ServerReceiveResult(
+                accepted=False,
+                is_duplicate=True,
+                last_seq=prev_seq,
+                last_sampling_time=prev_sampling,
+            )
+
+        last_accept = self._last_accept_time.get(msg.node_id)
+        if last_accept is not None and now - last_accept < self.min_interval:
+            return ServerReceiveResult(
+                accepted=False,
+                is_duplicate=False,
+                last_seq=prev_seq,
+                last_sampling_time=prev_sampling,
+            )
+
+        self._last_seq[msg.node_id] = msg.seq_num
+        self._last_sampling_time[msg.node_id] = msg.sampling_time
+        self._last_accept_time[msg.node_id] = now
+        return ServerReceiveResult(
+            accepted=True,
+            is_duplicate=False,
+            last_seq=msg.seq_num,
+            last_sampling_time=msg.sampling_time,
+        )
+
+    def latest_sampling_times(self) -> Dict[int, float]:
+        return dict(self._last_sampling_time)

@@ -165,11 +165,12 @@ def plot_sensitivity(
     xlabel: str,
     out_path: str,
     title: str,
+    group_col: str = "queue_policy",
 ) -> Path:
     """Plot Mean AoI and Total Energy sensitivity to a swept parameter."""
     fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.4))
 
-    for policy_name, sub in sweep_df.groupby("queue_policy"):
+    for policy_name, sub in sweep_df.groupby(group_col):
         sub_sorted = sub.sort_values(param_col)
         axes[0].plot(
             sub_sorted[param_col],
@@ -200,6 +201,73 @@ def plot_sensitivity(
 
     fig.suptitle(title, fontsize=12, fontweight="bold")
     fig.tight_layout(rect=[0, 0, 1, 0.94])
+
+    dest = Path(out_path)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(dest, dpi=150)
+    plt.close(fig)
+    return dest
+
+
+def plot_policy_matrix_heatmap(
+    matrix_df: pd.DataFrame,
+    out_path: str,
+    title: str = "Queue x Server Policy Cross-Reference",
+) -> Path:
+    """Plot side-by-side heatmaps of Mean AoI and Timely Share (%) across policy pairs."""
+    mean_pivot = matrix_df.pivot_table(
+        index="queue_policy",
+        columns="server_policy",
+        values="mean_age_overall",
+        aggfunc="mean",
+    )
+    timely_pivot = (
+        matrix_df.pivot_table(
+            index="queue_policy",
+            columns="server_policy",
+            values="timely_share",
+            aggfunc="mean",
+        )
+        * 100.0
+    )
+
+    fig, axes = plt.subplots(1, 2, figsize=(13, 4.8))
+    specs = [
+        (axes[0], mean_pivot, "Mean AoI (s, lower is better)", "YlOrRd", "{:.2f}"),
+        (axes[1], timely_pivot, "Timely Share (%, higher is better)", "YlGn", "{:.1f}%"),
+    ]
+
+    for ax, pivot, subtitle, cmap, fmt in specs:
+        data = pivot.to_numpy(dtype=float)
+        im = ax.imshow(data, cmap=cmap, aspect="auto")
+        ax.set_xticks(range(len(pivot.columns)))
+        ax.set_xticklabels(list(pivot.columns), rotation=25, ha="right", fontsize=8)
+        ax.set_yticks(range(len(pivot.index)))
+        ax.set_yticklabels(list(pivot.index), fontsize=9)
+        ax.set_title(subtitle)
+        fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+
+        if data.size > 0:
+            vmin = float(data.min())
+            vmax = float(data.max())
+            mid = 0.5 * (vmin + vmax)
+            for r in range(data.shape[0]):
+                for c in range(data.shape[1]):
+                    val = data[r, c]
+                    color = "white" if val > mid and vmax > vmin else "black"
+                    ax.text(
+                        c,
+                        r,
+                        fmt.format(val),
+                        ha="center",
+                        va="center",
+                        fontsize=9,
+                        fontweight="bold",
+                        color=color,
+                    )
+
+    fig.suptitle(title, fontsize=12, fontweight="bold")
+    fig.tight_layout(rect=[0, 0, 1, 0.93])
 
     dest = Path(out_path)
     dest.parent.mkdir(parents=True, exist_ok=True)

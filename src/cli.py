@@ -14,8 +14,11 @@ from .models import NodeConfig, SimConfig
 from .policies import (
     FIFOPolicy,
     MaxAgeReductionPolicy,
+    MaxAgeThresholdServerPolicy,
+    MinUpdateIntervalServerPolicy,
     ReplaceOlderPolicy,
     SequenceGatedServerPolicy,
+    TimestampGatedServerPolicy,
 )
 from .reporting import format_report, generate_report, save_report
 from .simulator import Simulator
@@ -28,6 +31,9 @@ QUEUE_POLICIES: Dict[str, Callable[[], QueuePolicy]] = {
 
 SERVER_POLICIES: Dict[str, Callable[[], ServerPolicy]] = {
     "sequence-gated": SequenceGatedServerPolicy,
+    "timestamp-gated": TimestampGatedServerPolicy,
+    "max-age-threshold": MaxAgeThresholdServerPolicy,
+    "min-update-interval": MinUpdateIntervalServerPolicy,
 }
 
 
@@ -198,6 +204,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Run and compare all registered queue policies on the same scenario",
     )
+    parser.add_argument(
+        "--compare-matrix",
+        action="store_true",
+        help="Cross-reference all registered queue and server policy pairs on the same scenario",
+    )
     parser.add_argument("-i", "--interactive", action="store_true", help="Run in interactive step-by-step mode")
     return parser
 
@@ -233,6 +244,42 @@ def _run_compare(
         )
 
 
+def _run_compare_matrix(
+    config: SimConfig,
+    scenario_name: str,
+    out_dir: Optional[str],
+) -> None:
+    """Run the full QueuePolicy x ServerPolicy matrix and print summary and pivot tables."""
+    from .experiments import run_policy_matrix
+
+    matrix_df, _ = run_policy_matrix(
+        config,
+        scenario_name=scenario_name,
+        out_dir=out_dir,
+    )
+
+    print("\n=== Queue x Server Policy Matrix ===")
+    cols = [
+        "queue_policy",
+        "server_policy",
+        "mean_age_overall",
+        "p95_age_overall",
+        "timely_share",
+        "total_accepted",
+        "total_duplicates_at_server",
+        "total_energy",
+    ]
+    print(matrix_df[cols].to_string(index=False))
+
+    pivot = matrix_df.pivot(
+        index="queue_policy",
+        columns="server_policy",
+        values="mean_age_overall",
+    )
+    print("\n=== Mean AoI Cross-Reference Pivot ===")
+    print(pivot.to_string(float_format=lambda v: f"{v:.4f}"))
+
+
 def main(argv: Optional[List[str]] = None) -> None:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -261,6 +308,11 @@ def main(argv: Optional[List[str]] = None) -> None:
 
     if args.compare:
         _run_compare(config, args.server_policy, args.out_dir)
+        return
+
+    if args.compare_matrix:
+        scenario_name = Path(args.config).stem if args.config else "default"
+        _run_compare_matrix(config, scenario_name, args.out_dir)
         return
 
     queue_policy = QUEUE_POLICIES[args.queue_policy]()

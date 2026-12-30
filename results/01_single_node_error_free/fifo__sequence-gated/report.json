@@ -1,0 +1,36 @@
+{
+  "queue_policy": "fifo",
+  "server_policy": "sequence-gated",
+  "duration": 5.0,
+  "clock": 5.0,
+  "seed": 42,
+  "total_generated": 3,
+  "total_accepted": 3,
+  "timely_share": 1.0,
+  "total_transmissions": 3,
+  "total_retransmissions": 0,
+  "total_acks": 3,
+  "total_duplicates_at_server": 0,
+  "total_dropped_queue": 0,
+  "total_expired_retx": 0,
+  "total_traffic_sent": 3.0,
+  "total_energy": 3.0,
+  "mean_age_overall": 1.3,
+  "p95_age_overall": 2.375,
+  "nodes": [
+    {
+      "node_id": 1,
+      "generated": 3,
+      "accepted": 3,
+      "timely_accepted": 3,
+      "timely_share": 1.0,
+      "duplicates": 0,
+      "dropped_queue": 0,
+      "expired_retx": 0,
+      "transmissions": 3,
+      "retransmissions": 0,
+      "mean_age": 1.3,
+      "p95_age": 2.375
+    }
+  ]
+}

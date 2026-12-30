@@ -1,7 +1,13 @@
 import unittest
 
 from src.models import Message, NodeConfig, SimConfig
-from src.policies import FIFOPolicy, SequenceGatedServerPolicy
+from src.policies import (
+    FIFOPolicy,
+    MaxAgeThresholdServerPolicy,
+    MinUpdateIntervalServerPolicy,
+    SequenceGatedServerPolicy,
+    TimestampGatedServerPolicy,
+)
 from src.simulator import Simulator
 
 
@@ -54,6 +60,111 @@ class TestSequenceGatedServerPolicy(unittest.TestCase):
         self.assertFalse(res_old.accepted)
         self.assertTrue(res_old.is_duplicate)
         self.assertEqual(server.latest_sampling_times(), {1: 3.0})
+
+
+class TestTimestampGatedServerPolicy(unittest.TestCase):
+    def test_accepts_strictly_newer_timestamp_and_rejects_duplicates_without_rollback(self) -> None:
+        server = TimestampGatedServerPolicy()
+        m1 = Message(node_id=1, seq_num=10, sampling_time=1.0)
+        # Same seq_num as m1, but strictly newer sampling_time
+        m2 = Message(node_id=1, seq_num=10, sampling_time=2.5)
+        m_equal = Message(node_id=1, seq_num=11, sampling_time=2.5)
+        m_older = Message(node_id=1, seq_num=12, sampling_time=1.5)
+
+        r1 = server.on_receive(m1, now=1.2)
+        self.assertTrue(r1.accepted)
+        self.assertFalse(r1.is_duplicate)
+        self.assertEqual(server.latest_sampling_times(), {1: 1.0})
+
+        r2 = server.on_receive(m2, now=2.7)
+        self.assertTrue(r2.accepted)
+        self.assertFalse(r2.is_duplicate)
+        self.assertEqual(server.latest_sampling_times(), {1: 2.5})
+
+        r_eq = server.on_receive(m_equal, now=3.0)
+        self.assertFalse(r_eq.accepted)
+        self.assertTrue(r_eq.is_duplicate)
+        self.assertEqual(server.latest_sampling_times(), {1: 2.5})
+
+        r_old = server.on_receive(m_older, now=3.5)
+        self.assertFalse(r_old.accepted)
+        self.assertTrue(r_old.is_duplicate)
+        self.assertEqual(server.latest_sampling_times(), {1: 2.5})
+
+
+class TestMaxAgeThresholdServerPolicy(unittest.TestCase):
+    def test_accepts_fresh_rejects_stale_and_duplicates_without_rollback(self) -> None:
+        server = MaxAgeThresholdServerPolicy(max_age=2.0)
+        m1 = Message(node_id=1, seq_num=1, sampling_time=1.0)
+        m_stale = Message(node_id=1, seq_num=2, sampling_time=2.0)
+        m_dup = Message(node_id=1, seq_num=1, sampling_time=1.0)
+        m_fresh = Message(node_id=1, seq_num=3, sampling_time=4.5)
+
+        r1 = server.on_receive(m1, now=2.5)  # age = 1.5 <= 2.0
+        self.assertTrue(r1.accepted)
+        self.assertEqual(server.latest_sampling_times(), {1: 1.0})
+
+        r_stale = server.on_receive(m_stale, now=5.0)  # age = 3.0 > 2.0
+        self.assertFalse(r_stale.accepted)
+        self.assertFalse(r_stale.is_duplicate)
+        self.assertEqual(r_stale.last_seq, 1)
+        self.assertEqual(server.latest_sampling_times(), {1: 1.0})
+
+        r_dup = server.on_receive(m_dup, now=5.1)
+        self.assertFalse(r_dup.accepted)
+        self.assertTrue(r_dup.is_duplicate)
+        self.assertEqual(server.latest_sampling_times(), {1: 1.0})
+
+        r_fresh = server.on_receive(m_fresh, now=6.5)  # age = 2.0 <= 2.0
+        self.assertTrue(r_fresh.accepted)
+        self.assertEqual(server.latest_sampling_times(), {1: 4.5})
+
+    def test_simulator_logs_server_rejected_and_acks_stale_packet(self) -> None:
+        config = SimConfig(
+            duration=10.0,
+            nodes=[NodeConfig(node_id=1, period=10.0, start_time=0.0, message_size=1.0)],
+            local_delay=3.0,
+            link_capacity=1.0,  # arrives at t=4.0 with age=4.0 > max_age=2.0
+            error_rate=0.0,
+            ack_error_rate=0.0,
+        )
+        sim = Simulator(config, FIFOPolicy(), MaxAgeThresholdServerPolicy(max_age=2.0))
+        stats = sim.run()
+
+        events = [e["event"] for e in stats.trace]
+        self.assertIn("SERVER_REJECTED", events)
+        self.assertNotIn("SERVER_DUPLICATE", events)
+        self.assertEqual(stats.total_duplicates_at_server, 0)
+        self.assertEqual(stats.total_acks, 1)
+        self.assertEqual(len(stats.aoi_updates), 0)
+
+
+class TestMinUpdateIntervalServerPolicy(unittest.TestCase):
+    def test_rate_limits_updates_and_rejects_duplicates_without_rollback(self) -> None:
+        server = MinUpdateIntervalServerPolicy(min_interval=2.0)
+        m1 = Message(node_id=1, seq_num=1, sampling_time=0.0)
+        m_early = Message(node_id=1, seq_num=2, sampling_time=1.0)
+        m_dup = Message(node_id=1, seq_num=1, sampling_time=0.0)
+        m_ok = Message(node_id=1, seq_num=3, sampling_time=2.5)
+
+        r1 = server.on_receive(m1, now=1.0)
+        self.assertTrue(r1.accepted)
+        self.assertEqual(server.latest_sampling_times(), {1: 0.0})
+
+        r_early = server.on_receive(m_early, now=2.5)  # 2.5 - 1.0 = 1.5 < 2.0
+        self.assertFalse(r_early.accepted)
+        self.assertFalse(r_early.is_duplicate)
+        self.assertEqual(r_early.last_seq, 1)
+        self.assertEqual(server.latest_sampling_times(), {1: 0.0})
+
+        r_dup = server.on_receive(m_dup, now=2.6)
+        self.assertFalse(r_dup.accepted)
+        self.assertTrue(r_dup.is_duplicate)
+        self.assertEqual(server.latest_sampling_times(), {1: 0.0})
+
+        r_ok = server.on_receive(m_ok, now=3.0)  # 3.0 - 1.0 = 2.0 >= 2.0
+        self.assertTrue(r_ok.accepted)
+        self.assertEqual(server.latest_sampling_times(), {1: 2.5})
 
 
 class TestSimulatorBehaviors(unittest.TestCase):

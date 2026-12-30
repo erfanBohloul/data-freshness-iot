@@ -1,0 +1,19 @@
+=== Simulation Report ===
+Queue Policy:     max-age-reduction
+Server Policy:    sequence-gated
+Clock / Duration: 30.000 / 30.000 (seed=42)
+Generated / Acc:  54 / 11
+Timely Share:     27.3%
+Mean AoI (avg):   7.7798
+P95 AoI (avg):    15.2958
+Transmissions:    28 (retx: 15)
+ACKs / Dups:      11 / 4
+Drops (Q / Exp):  25 / 1
+Traffic Sent:     28.00
+Total Energy:     28.00
+
+Per-Node Breakdown:
+  Node | Gen | Acc | Timely% | MeanAoI | P95AoI  | Tx (Retx) | Dup | DropQ | Exp
+     1 |  31 |   8 |   25.0% |  4.9933 | 10.5500 | 22 (  13) |   3 |    13 |   1
+     2 |  15 |   2 |   50.0% |  8.1926 | 15.3125 |  3 (   1) |   0 |     8 |   0
+     3 |   8 |   1 |    0.0% | 10.1534 | 20.0250 |  3 (   1) |   1 |     4 |   0

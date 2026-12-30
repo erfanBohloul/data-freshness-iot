@@ -1,10 +1,13 @@
 import heapq
 import random
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Generic, List, Optional, TypeVar
 
 from .interfaces import QueuePolicy, ServerPolicy
 from .models import Event, EventType, Message, NodeConfig, SimConfig
+
+Q = TypeVar("Q", bound=QueuePolicy)
+S = TypeVar("S", bound=ServerPolicy)
 
 
 @dataclass
@@ -22,14 +25,14 @@ class SimStats:
     aoi_updates: List[Dict[str, Any]] = field(default_factory=list)
 
 
-class Simulator:
+class Simulator(Generic[Q, S]):
     """Discrete-event simulator for multi-node IoT data freshness."""
 
     def __init__(
         self,
         config: SimConfig,
-        queue_policy: QueuePolicy,
-        server_policy: ServerPolicy,
+        queue_policy: Q,
+        server_policy: S,
     ) -> None:
         self.config = config
         self.queue_policy = queue_policy
@@ -250,9 +253,16 @@ class Simulator:
                 seq_num=msg.seq_num,
                 age=round(self.now - msg.sampling_time, 6),
             )
-        else:
+        elif res.is_duplicate:
             self.stats.total_duplicates_at_server += 1
             self._log("SERVER_DUPLICATE", node_id=msg.node_id, seq_num=msg.seq_num)
+        else:
+            self._log(
+                "SERVER_REJECTED",
+                node_id=msg.node_id,
+                seq_num=msg.seq_num,
+                age=round(self.now - msg.sampling_time, 6),
+            )
 
         ack_lost = (not self.link_up) or (
             self.rng.random() < self.config.ack_error_rate

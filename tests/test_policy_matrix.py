@@ -1,39 +1,12 @@
+import contextlib
+import io
 import unittest
 from pathlib import Path
-from typing import Callable, Generic, Tuple, TypeVar
 
-from src.cli import QUEUE_POLICIES, SERVER_POLICIES, load_config_from_json
-from src.interfaces import QueuePolicy, ServerPolicy
-from src.models import SimConfig
-from src.reporting import SimulationReport, generate_report
-from src.simulator import Simulator
-
-Q = TypeVar("Q", bound=QueuePolicy)
-S = TypeVar("S", bound=ServerPolicy)
+from src.cli import QUEUE_POLICIES, SERVER_POLICIES, load_config_from_json, main as cli_main
+from src.experiments import PolicyPairRunner, run_policy_matrix
 
 SCENARIOS_DIR = Path(__file__).resolve().parent.parent / "scenarios"
-
-
-class PolicyPairRunner(Generic[Q, S]):
-    """Generic test harness for any (QueuePolicy, ServerPolicy) factory pair."""
-
-    def __init__(
-        self,
-        queue_name: str,
-        queue_factory: Callable[[], Q],
-        server_name: str,
-        server_factory: Callable[[], S],
-    ) -> None:
-        self.queue_name = queue_name
-        self.queue_factory = queue_factory
-        self.server_name = server_name
-        self.server_factory = server_factory
-
-    def run(self, config: SimConfig) -> Tuple[Simulator, SimulationReport]:
-        sim = Simulator(config, self.queue_factory(), self.server_factory())
-        sim.run()
-        report = generate_report(sim, self.queue_name, self.server_name)
-        return sim, report
 
 
 class TestPolicyMatrix(unittest.TestCase):
@@ -107,6 +80,51 @@ class TestPolicyMatrix(unittest.TestCase):
                         reports["high_error.json"].total_retransmissions,
                         reports["normal.json"].total_retransmissions,
                     )
+
+    def test_run_policy_matrix_and_cli_compare_matrix(self) -> None:
+        cfg_path = SCENARIOS_DIR / "link_outage.json"
+        cfg = load_config_from_json(str(cfg_path))
+        matrix_df, runs = run_policy_matrix(cfg, scenario_name="link_outage")
+
+        expected_count = len(QUEUE_POLICIES) * len(SERVER_POLICIES)
+        self.assertEqual(len(matrix_df), expected_count)
+        self.assertEqual(len(runs), expected_count)
+        expected_pairs = {
+            (q_name, s_name)
+            for q_name in QUEUE_POLICIES
+            for s_name in SERVER_POLICIES
+        }
+        actual_pairs = set(zip(matrix_df["queue_policy"], matrix_df["server_policy"]))
+        self.assertEqual(actual_pairs, expected_pairs)
+
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            cli_main(["--config", str(cfg_path), "--compare-matrix"])
+        output = buf.getvalue()
+        self.assertIn("=== Queue x Server Policy Matrix ===", output)
+        self.assertIn("=== Mean AoI Cross-Reference Pivot ===", output)
+        for s_name in SERVER_POLICIES:
+            self.assertIn(s_name, output)
+
+    def test_compound_scenarios_matrix_invariants(self) -> None:
+        compound_files = sorted(SCENARIOS_DIR.glob("compound_*.json"))
+        self.assertEqual(len(compound_files), 4)
+        expected_pairs = len(QUEUE_POLICIES) * len(SERVER_POLICIES)
+
+        for path in compound_files:
+            with self.subTest(scenario=path.name):
+                cfg = load_config_from_json(str(path))
+                matrix_df, _ = run_policy_matrix(cfg, scenario_name=path.stem)
+                self.assertEqual(len(matrix_df), expected_pairs)
+                for _, row in matrix_df.iterrows():
+                    self.assertGreaterEqual(row["mean_age_overall"], 0.0)
+                    self.assertGreaterEqual(row["p95_age_overall"], row["mean_age_overall"])
+                    self.assertAlmostEqual(
+                        row["total_energy"],
+                        row["total_transmissions"] * cfg.energy_per_tx,
+                    )
+                    self.assertGreaterEqual(row["timely_share"], 0.0)
+                    self.assertLessEqual(row["timely_share"], 1.0)
 
 
 if __name__ == "__main__":
